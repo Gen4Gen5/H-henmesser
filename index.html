@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#03060d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Höhenmesser">
+<title>Höhenmesser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2303060d'/%3E%3Cpath d='M9 23 L16 7 L23 23 Z' fill='none' stroke='%234f6fa8' stroke-width='1.6'/%3E%3Cpath d='M12.5 17h7' stroke='%23f2b45c' stroke-width='1.6'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2303060d'/%3E%3Cpath d='M9 23 L16 7 L23 23 Z' fill='none' stroke='%234f6fa8' stroke-width='1.6'/%3E%3Cpath d='M12.5 17h7' stroke='%23f2b45c' stroke-width='1.6'/%3E%3C/svg%3E">
+<style>
+:root {
+  --sky: #03060d;
+  --ink: #e6ecf5;
+  --ink-dim: #8e9bb2;
+  --warn: #ff8a6b;
+  --accent: #f2b45c;
+  --panel: rgba(8, 13, 25, 0.92);
+  --panel-edge: rgba(150, 175, 220, 0.18);
+  --ui: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body {
+  height: 100%;
+  margin: 0;
+  background: var(--sky);
+  color: var(--ink);
+  font: 16px/1.4 var(--ui);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+main {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px))
+            max(24px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
+  text-align: center;
+}
+.readout {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+}
+#altitude {
+  font: 700 clamp(64px, 24vw, 160px)/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+#accuracy {
+  font: 15px var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+  min-height: 1.4em;
+}
+#message {
+  position: fixed;
+  left: 50%;
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  max-width: min(90vw, 440px);
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  color: var(--warn);
+  border-radius: 14px;
+  padding: 14px 18px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="readout">
+    <div id="altitude">– m</div>
+    <div id="accuracy"></div>
+  </div>
+</main>
+<div id="message" hidden role="status"></div>
+
+<script>
+const altEl = document.getElementById('altitude');
+const accEl = document.getElementById('accuracy');
+const msgEl = document.getElementById('message');
+
+function showMessage(text) {
+  msgEl.textContent = text;
+  msgEl.hidden = false;
+}
+
+function hideMessage() {
+  msgEl.hidden = true;
+}
+
+function onPosition(pos) {
+  const alt = pos.coords.altitude;
+  const acc = pos.coords.altitudeAccuracy;
+
+  if (alt === null || alt === undefined) {
+    altEl.textContent = '– m';
+    accEl.textContent = '';
+    showMessage('Noch keine Höhe verfügbar. GPS-Höhe braucht oft etwas Zeit und freie Sicht zum Himmel.');
+    return;
+  }
+
+  hideMessage();
+  altEl.textContent = Math.round(alt) + ' m';
+  accEl.textContent = (acc === null || acc === undefined) ? '' : '± ' + Math.round(acc) + ' m';
+}
+
+function onError(err) {
+  altEl.textContent = '– m';
+  accEl.textContent = '';
+  switch (err.code) {
+    case err.PERMISSION_DENIED:
+      showMessage('Standortzugriff wurde abgelehnt. Erlaube ihn in den Safari-Einstellungen für diese Seite und lade die Seite neu.');
+      break;
+    case err.POSITION_UNAVAILABLE:
+      showMessage('Standort ist gerade nicht verfügbar.');
+      break;
+    case err.TIMEOUT:
+      showMessage('Die Standortabfrage hat zu lange gedauert.');
+      break;
+    default:
+      showMessage('Standort konnte nicht ermittelt werden.');
+  }
+}
+
+if (!('geolocation' in navigator)) {
+  showMessage('Dieses Gerät unterstützt keine Standortabfrage.');
+} else {
+  navigator.geolocation.watchPosition(onPosition, onError, {
+    enableHighAccuracy: true,
+    maximumAge: 0,
+    timeout: 20000
+  });
+}
+</script>
+</body>
+</html>
